@@ -1,6 +1,6 @@
 [project]
 name = "atomdance"
-version = "1.0.0"
+version = "1.0.1"
 description = "Python bindings for the atomdance neutral-atom scene library"
 requires-python = ">=3.9"
 license = "Apache-2.0"

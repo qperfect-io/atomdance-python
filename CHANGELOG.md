@@ -3,6 +3,12 @@
 Versions cover both packages in this repo: `atomdance` (`library/`) and
 `atomdance-player` (`player/`), released together.
 
+## v1.0.1 - 2026-12-07
+
+### Fixed
+- The wheels store the native library at the wheel root, so the Linux wheels
+  meet the manylinux standard and install from PyPI. First release on PyPI.
+
 ## v1.0.0 - 2026-12-07
 
 ### Changed

@@ -10,7 +10,7 @@ architecture it was compiled for. The default pure-Python build would tag it
 or Windows; the command below forces the correct ``py3-none-<platform>`` tag.
 """
 
-from setuptools import setup
+from setuptools import Distribution, setup
 
 try:
     # setuptools >= 70.1 vendors bdist_wheel; fall back to the wheel package.
@@ -32,4 +32,11 @@ class PlatformWheel(bdist_wheel):
         return "py3", "none", plat
 
 
-setup(cmdclass={"bdist_wheel": PlatformWheel})
+class BinaryDistribution(Distribution):
+    # Install the package into platlib, not purelib: auditwheel rejects a
+    # wheel that carries a shared library in purelib.
+    def has_ext_modules(self):
+        return True
+
+
+setup(distclass=BinaryDistribution, cmdclass={"bdist_wheel": PlatformWheel})
