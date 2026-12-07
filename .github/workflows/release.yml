@@ -1,0 +1,163 @@
+# Builds the wheels and publishes both packages to PyPI with Trusted
+# Publishing: PyPI trusts this workflow and its environments, so no token is
+# stored anywhere.
+#
+# A `vX.Y.Z` tag builds against atomdance-rs at the same tag and publishes.
+# Running it by hand (workflow_dispatch) only builds, against `rs_ref`, so a
+# release can be checked before it is tagged.
+#
+# Every wheel bundles the native library. It is loaded with ctypes, not built
+# against CPython, so one `py3-none-<platform>` wheel serves every Python 3.
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      rs_ref:
+        description: atomdance-rs ref to build against
+        default: main
+
+env:
+  RS_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.rs_ref }}
+
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    # Building inside the manylinux image keeps the glibc requirement low.
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    env:
+      PY: /opt/python/cp312-cp312/bin/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
+      - name: Build the native library
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          . "$HOME/.cargo/env"
+          cargo build --release --manifest-path atomdance-rs/Cargo.toml -p atomdance-ffi
+          cp atomdance-rs/target/release/libatomdance_ffi.so library/atomdance/
+      - name: Build and repair the wheel
+        run: |
+          $PY -m pip install -q build auditwheel
+          $PY -m build --wheel --outdir raw library
+          auditwheel repair --plat manylinux_2_28_${{ matrix.arch }} -w dist raw/*.whl
+      - name: Smoke test
+        run: |
+          $PY -m pip install dist/*.whl
+          cd / && $PY -c "import atomdance; atomdance.Scene()"
+      - uses: actions/upload-artifact@v4
+        with: { name: "wheel-linux-${{ matrix.arch }}", path: dist/*.whl }
+
+  macos:
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, plat: macosx_11_0_arm64 }
+          - { target: x86_64-apple-darwin, plat: macosx_10_12_x86_64 }
+    runs-on: macos-14
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.target == 'x86_64-apple-darwin' && '10.12' || '11.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.target }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build the native library
+        run: |
+          cargo build --release --target ${{ matrix.target }} --manifest-path atomdance-rs/Cargo.toml -p atomdance-ffi
+          cp atomdance-rs/target/${{ matrix.target }}/release/libatomdance_ffi.dylib library/atomdance/
+      - name: Build the wheel
+        run: |
+          python -m pip install -q build
+          python -m build --wheel --outdir dist -C--build-option=--plat-name=${{ matrix.plat }} library
+      - name: Smoke test
+        # The runner is arm64, so only the native wheel can be imported here.
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          python -m pip install dist/*.whl
+          cd / && python -c "import atomdance; atomdance.Scene()"
+      - uses: actions/upload-artifact@v4
+        with: { name: "wheel-${{ matrix.plat }}", path: dist/*.whl }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build the native library
+        shell: bash
+        run: |
+          cargo build --release --manifest-path atomdance-rs/Cargo.toml -p atomdance-ffi
+          cp atomdance-rs/target/release/atomdance_ffi.dll library/atomdance/
+      - name: Build the wheel
+        shell: bash
+        run: |
+          python -m pip install -q build
+          python -m build --wheel --outdir dist library
+      - name: Smoke test
+        shell: bash
+        run: |
+          python -m pip install dist/*.whl
+          cd / && python -c "import atomdance; atomdance.Scene()"
+      - uses: actions/upload-artifact@v4
+        with: { name: wheel-windows, path: dist/*.whl }
+
+  player:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          python -m pip install -q build
+          python -m build --outdir dist player
+      - uses: actions/upload-artifact@v4
+        with: { name: player, path: dist/* }
+
+  # Each package has its own environment: PyPI ties a pending trusted
+  # publisher to one project, so the two cannot share a configuration.
+  publish:
+    if: github.event_name == 'push'
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "wheel-*", path: dist, merge-multiple: true }
+      - name: Check the tag matches the package version
+        run: |
+          ls dist
+          v="${GITHUB_REF_NAME#v}"
+          compgen -G "dist/atomdance-$v-*.whl" >/dev/null || { echo "no atomdance $v wheel"; exit 1; }
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-player:
+    if: github.event_name == 'push'
+    # The player pins `atomdance==X.Y.Z`, so it goes up after the library.
+    needs: [publish, player]
+    runs-on: ubuntu-latest
+    environment: pypi-player
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: player, path: dist }
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -1,0 +1,342 @@
+# Copyright (c) 2025-2026 QPerfect SAS
+# SPDX-License-Identifier: Apache-2.0
+
+stages:
+  - build
+  - test
+  - publish
+  - pages
+
+variables:
+  CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  CARGO_TARGET_DIR: $CI_PROJECT_DIR/target
+  RS_REPO_URL: https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_NAMESPACE}/atomdance-rs.git
+  # Pin the Rust toolchain image by exact patch version. The image
+  # digest is pulled from docker.io/library/rust, which is signed by
+  # the Rust Foundation — no `curl | sh` bootstrap required.
+  RUST_IMAGE: "rust:1.97.0-bookworm"
+  # python/index, the internal Python package index. Referenced by id so a
+  # rename of the group or project does not break the upload.
+  PYTHON_INDEX_PROJECT: "186"
+  # atomdance-web, whose build job provides the docs' live players.
+  WEB_PROJECT: "86"
+  # The web ref whose player the docs ship: a branch or a tag.
+  WEB_REF: devel
+
+cache:
+  paths:
+    - .cargo/registry/index/
+    - .cargo/registry/cache/
+    - .cargo/git/db/
+    # target/ deliberately omitted — Rust target dirs balloon and are
+    # the main contributor to runner-disk-full errors.
+
+# Clone atomdance-rs at the matching branch or tag.
+#   Branch pipelines: try same branch name, fall back to devel.
+#   Tag pipelines:    try same tag, fall back to main.
+.clone-rs: &clone-rs
+  - rm -rf ../atomdance-rs
+  - |
+    if [ -n "$CI_COMMIT_TAG" ]; then
+      git clone --branch "$CI_COMMIT_TAG" --depth 1 "$RS_REPO_URL" ../atomdance-rs 2>/dev/null \
+        || git clone --branch main --depth 1 "$RS_REPO_URL" ../atomdance-rs
+    elif [ -n "$CI_COMMIT_BRANCH" ]; then
+      git clone --branch "$CI_COMMIT_BRANCH" --depth 1 "$RS_REPO_URL" ../atomdance-rs 2>/dev/null \
+        || git clone --branch devel --depth 1 "$RS_REPO_URL" ../atomdance-rs
+    else
+      git clone --branch "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-devel}" --depth 1 "$RS_REPO_URL" ../atomdance-rs 2>/dev/null \
+        || git clone --branch devel --depth 1 "$RS_REPO_URL" ../atomdance-rs
+    fi
+  - echo "atomdance-rs checked out at $(git -C ../atomdance-rs rev-parse --short HEAD) ($(git -C ../atomdance-rs branch --show-current || git -C ../atomdance-rs describe --tags))"
+
+# Software-GPU + codec setup shared by every job that renders. Forces wgpu
+# onto Mesa's software Vulkan (lavapipe) so offscreen render-to-buffer works
+# on GPU-less runners, installs ffmpeg for video export, and drops the freshly
+# built FFI lib into the library package so the bundled-lib path is exercised.
+.gpu-setup: &gpu-setup
+  - apt-get update && apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools ffmpeg
+  # Point the loader straight at the lavapipe ICD (path varies by Debian
+  # release; cover both old VK_ICD_FILENAMES and new VK_DRIVER_FILES). If not
+  # found, default ICD discovery still picks up the installed lavapipe.
+  - if ICD="$(ls /usr/share/vulkan/icd.d/lvp_icd.*.json 2>/dev/null | head -1)"; [ -n "$ICD" ]; then export VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD"; fi
+  - vulkaninfo --summary 2>&1 | head -20 || true
+  - cp ffi/libatomdance_ffi.so library/atomdance/
+
+# ── Build the FFI shared library once, reuse across all test/publish jobs.
+# Replaces the previous pattern where every Python job did its own
+# `curl | sh` rustup bootstrap and rebuilt libatomdance_ffi from source.
+
+build-ffi:
+  stage: build
+  image: $RUST_IMAGE
+  before_script:
+    - apt-get update && apt-get install -y pkg-config libfontconfig1-dev
+        libxkbcommon-dev libwayland-dev
+        libx11-dev libxrandr-dev libxi-dev libxcursor-dev
+    - *clone-rs
+  script:
+    - cargo build --release --manifest-path ../atomdance-rs/Cargo.toml -p atomdance-ffi
+    - mkdir -p ffi
+    # CARGO_TARGET_DIR redirects output to $CI_PROJECT_DIR/target, not
+    # ../atomdance-rs/target — copy from the redirected location.
+    - cp "$CARGO_TARGET_DIR/release/libatomdance_ffi.so" ffi/
+  artifacts:
+    paths:
+      - ffi/libatomdance_ffi.so
+    expire_in: 1 day
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+# ── Tests ────────────────────────────────────────────────────────────
+
+test:
+  stage: test
+  image: python:${PYTHON_VERSION}-bookworm
+  needs:
+    - job: build-ffi
+      artifacts: true
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14"]
+  variables:
+    # Force wgpu onto Mesa's software Vulkan (lavapipe) so offscreen
+    # render-to-buffer tests get an adapter on GPU-less runners — otherwise
+    # they fail nondeterministically depending on which runner picks the job.
+    WGPU_BACKEND: vulkan
+  before_script:
+    - *gpu-setup
+  script:
+    - cd library
+    - pip install -e ".[test]"
+    - pytest tests/ -v
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+# ── Wheel ────────────────────────────────────────────────────────────
+
+# Build the distributable wheel with the compiled lib bundled, and assert it
+# is correctly packaged. Runs on every pipeline (not just tags) so packaging
+# regressions surface before a release rather than during one. The publish job
+# below reuses this exact artifact.
+build-wheel:
+  stage: test
+  image: python:3.12-bookworm
+  needs:
+    - job: build-ffi
+      artifacts: true
+  before_script:
+    - cp ffi/libatomdance_ffi.so library/atomdance/
+    - pip install build
+  script:
+    - cd library
+    - python -m build --wheel
+    # The wheel must carry a platform tag (not py3-none-any — it holds a native
+    # .so) and must actually bundle the library.
+    - |
+      python - <<'PY'
+      import glob, zipfile
+      w = glob.glob("dist/*.whl")[0]
+      assert not w.endswith("-any.whl"), f"{w} is platform-independent; native lib not tagged"
+      names = zipfile.ZipFile(w).namelist()
+      assert any(n.endswith("libatomdance_ffi.so") for n in names), f"libatomdance_ffi.so not bundled in {w}"
+      print("verified wheel:", w)
+      PY
+  artifacts:
+    paths:
+      - library/dist/*.whl
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+# ── Publish to GitLab PyPI registry ─────────────────────────────────
+
+# Upload $DIST to python/index as well. A file already there, from a rerun
+# for instance, is skipped rather than rejected.
+.upload-index: &upload-index
+  - INDEX="$CI_API_V4_URL/projects/$PYTHON_INDEX_PROJECT/packages/pypi"
+  # The index answers a name it does not hold with a redirect to pypi.org, so
+  # only a 200 lists the files it has.
+  - CODE=$(curl -s -o page.html -w '%{http_code}' -u "gitlab-ci-token:$CI_JOB_TOKEN" "$INDEX/simple/$PKG/")
+  - |
+    for f in $DIST; do
+      if [ "$CODE" = 200 ] && grep -q "$(basename "$f")" page.html; then
+        echo "$(basename "$f") is already in python/index"
+      else
+        twine upload --non-interactive --repository-url "$INDEX" -u gitlab-ci-token -p "$CI_JOB_TOKEN" "$f"
+      fi
+    done
+
+publish:
+  stage: publish
+  image: python:3.12-bookworm
+  variables:
+    PKG: atomdance
+    DIST: library/dist/*.whl
+  needs:
+    - job: build-wheel
+      artifacts: true
+    - job: test
+  before_script:
+    - pip install twine
+  script:
+    # Refuse to publish if the tag and the packaged version disagree.
+    - |
+      VER="$(python -c "import tomllib; print(tomllib.load(open('library/pyproject.toml','rb'))['project']['version'])")"
+      if [ "$CI_COMMIT_TAG" != "v$VER" ]; then
+        echo "tag $CI_COMMIT_TAG does not match library/pyproject version v$VER"; exit 1
+      fi
+    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token twine upload
+        --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi
+        library/dist/*.whl
+    - *upload-index
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+# ── Documentation ───────────────────────────────────────────────────
+
+# Build docs (verify, don't deploy) on main, devel, and MRs
+docs:build:
+  stage: pages
+  image: python:3.12
+  needs: &docs-needs
+    - job: build-ffi
+      artifacts: true
+  variables: &docs-variables
+    ATOMDANCE_LIB: $CI_PROJECT_DIR/ffi/libatomdance_ffi.so
+    WGPU_BACKEND: vulkan
+  before_script: &docs-before
+    # Lessons that export PNGs render on the CPU through lavapipe.
+    - *gpu-setup
+    # The live players come from atomdance-web's build job on WEB_REF. Its
+    # build runs only on devel, main, tags and MRs, so pin WEB_REF to a web
+    # tag when the docs must match a web release.
+    - |
+      curl -fSL -o web.zip -H "JOB-TOKEN: $CI_JOB_TOKEN" \
+        "$CI_API_V4_URL/projects/$WEB_PROJECT/jobs/artifacts/$WEB_REF/download?job=build"
+    - python -m zipfile -e web.zip web && export ATOMDANCE_WEB_PKG=$PWD/web/pkg
+    - test -f "$ATOMDANCE_WEB_PKG/embed.js" || { echo "web build on $WEB_REF has no embed.js"; exit 1; }
+  script: &docs-script
+    - cd library
+    - pip install -e ".[docs]"
+    - python docs/scripts/export_lessons.py
+    - mkdocs build --strict $MKDOCS_ARGS
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
+
+# Deploy pages only on tagged releases
+pages:
+  stage: pages
+  image: python:3.12
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  needs: *docs-needs
+  variables:
+    <<: *docs-variables
+    # Output to the project root so GitLab Pages picks up ./public.
+    MKDOCS_ARGS: "-d ../public"
+  before_script: *docs-before
+  script: *docs-script
+  artifacts:
+    paths:
+      - public
+
+# ── Player CLI (atomdance-player) ────────────────────────────────────
+#
+# A separate pure-Python distribution that depends on the library and
+# installs the `atomdance` command. Its wheel is platform-independent.
+
+player-test:
+  stage: test
+  image: python:${PYTHON_VERSION}-bookworm
+  needs:
+    - job: build-ffi
+      artifacts: true
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14"]
+  variables:
+    WGPU_BACKEND: vulkan
+  before_script:
+    - *gpu-setup
+  script:
+    # The player pins the library exactly, so a release that bumps one and not
+    # the other yields an uninstallable player. Catch it here, not at publish.
+    - |
+      python - <<'PY'
+      import re, sys, tomllib
+      lib = tomllib.load(open("library/pyproject.toml", "rb"))["project"]["version"]
+      deps = tomllib.load(open("player/pyproject.toml", "rb"))["project"]["dependencies"]
+      pin = next((d for d in deps if re.match(r"^atomdance\s*==", d)), None)
+      want = f"atomdance=={lib}"
+      if pin != want:
+          sys.exit(f"player pins {pin!r}, but the library is {lib} (expected {want!r})")
+      PY
+    # Install the library (bundled .so copied in by gpu-setup), then the
+    # player against it, and run the CLI tests.
+    - pip install ./library
+    - cd player
+    - pip install -e ".[test]"
+    - pytest tests/ -v
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+player-build-wheel:
+  stage: test
+  image: python:3.12-bookworm
+  before_script:
+    - pip install build
+  script:
+    - cd player
+    - python -m build --wheel
+    # Pure-Python: the player wheel MUST be py3-none-any (no native lib).
+    - |
+      python - <<'PY'
+      import glob, zipfile
+      w = glob.glob("dist/*.whl")[0]
+      assert w.endswith("-any.whl"), f"{w} should be platform-independent"
+      names = zipfile.ZipFile(w).namelist()
+      assert not any(n.endswith(".so") for n in names), f"player wheel must not bundle a native lib: {w}"
+      print("verified wheel:", w)
+      PY
+  artifacts:
+    paths:
+      - player/dist/*.whl
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+player-publish:
+  stage: publish
+  image: python:3.12-bookworm
+  variables:
+    PKG: atomdance-player
+    DIST: player/dist/*.whl
+  needs:
+    - job: player-build-wheel
+      artifacts: true
+    - job: player-test
+  before_script:
+    - pip install twine
+  script:
+    - |
+      VER="$(python -c "import tomllib; print(tomllib.load(open('player/pyproject.toml','rb'))['project']['version'])")"
+      if [ "$CI_COMMIT_TAG" != "v$VER" ]; then
+        echo "tag $CI_COMMIT_TAG does not match player/pyproject version v$VER"; exit 1
+      fi
+    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token twine upload
+        --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi
+        player/dist/*.whl
+    - *upload-index
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/

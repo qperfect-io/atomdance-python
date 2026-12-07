@@ -1,0 +1,498 @@
+{
+  "traps": [
+    {
+      "value": null,
+      "version": 0
+    },
+    {
+      "value": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "intensity": 1.0,
+        "kind": "Static",
+        "style": {
+          "color": null,
+          "radius": null,
+          "shape": null,
+          "opacity": null,
+          "label": null,
+          "stroke_width": null,
+          "glow": null,
+          "glow_radius": null,
+          "glow_core": null
+        },
+        "visible": true
+      },
+      "version": 1
+    }
+  ],
+  "atoms": [
+    {
+      "value": null,
+      "version": 0
+    },
+    {
+      "value": {
+        "position": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "style": {
+          "color": null,
+          "radius": null,
+          "shape": null,
+          "opacity": null,
+          "label": null,
+          "border": null,
+          "glow": null,
+          "glow_radius": null,
+          "glow_core": null,
+          "emission": null
+        },
+        "visible": true,
+        "role": null
+      },
+      "version": 1
+    }
+  ],
+  "shapes": [
+    {
+      "value": null,
+      "version": 0
+    },
+    {
+      "value": {
+        "kind": {
+          "Circle": {
+            "center": [
+              2.0,
+              0.0,
+              0.0
+            ],
+            "radius": 0.5
+          }
+        },
+        "style": {
+          "fill": {
+            "r": 1.0,
+            "g": 0.53333336,
+            "b": 0.0,
+            "a": 1.0
+          },
+          "stroke": {
+            "color": {
+              "r": 0.0627451,
+              "g": 0.0627451,
+              "b": 0.1254902,
+              "a": 1.0
+            },
+            "width": 0.03,
+            "dash": null
+          },
+          "opacity": 1.0,
+          "layer": "Default",
+          "label": null
+        },
+        "visible": true
+      },
+      "version": 1
+    },
+    {
+      "value": {
+        "kind": {
+          "Polygon": {
+            "vertices": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                2.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        "style": {
+          "fill": {
+            "r": 0.2,
+            "g": 0.4,
+            "b": 0.8,
+            "a": 1.0
+          },
+          "stroke": {
+            "color": {
+              "r": 1.0,
+              "g": 1.0,
+              "b": 1.0,
+              "a": 1.0
+            },
+            "width": 0.03,
+            "dash": null
+          },
+          "opacity": 1.0,
+          "layer": "Default",
+          "label": null
+        },
+        "visible": true
+      },
+      "version": 1
+    },
+    {
+      "value": {
+        "kind": {
+          "Line": {
+            "points": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "closed": false
+          }
+        },
+        "style": {
+          "fill": null,
+          "stroke": {
+            "color": {
+              "r": 0.2,
+              "g": 0.8,
+              "b": 0.33333334,
+              "a": 1.0
+            },
+            "width": 0.03,
+            "dash": null
+          },
+          "opacity": 1.0,
+          "layer": "Default",
+          "label": null
+        },
+        "visible": true
+      },
+      "version": 1
+    },
+    {
+      "value": {
+        "kind": {
+          "Arrow": {
+            "from": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "to": [
+              3.0,
+              3.0,
+              0.0
+            ]
+          }
+        },
+        "style": {
+          "fill": null,
+          "stroke": {
+            "color": {
+              "r": 1.0,
+              "g": 1.0,
+              "b": 1.0,
+              "a": 1.0
+            },
+            "width": 0.03,
+            "dash": null
+          },
+          "opacity": 1.0,
+          "layer": "Default",
+          "label": null
+        },
+        "visible": true
+      },
+      "version": 1
+    },
+    {
+      "value": {
+        "kind": {
+          "Text": {
+            "position": [
+              0.0,
+              1.5,
+              0.0
+            ],
+            "text": "Q0",
+            "anchor": "Center",
+            "rotation": 0.0,
+            "scale": 0.4,
+            "font": null,
+            "weight": 400
+          }
+        },
+        "style": {
+          "fill": {
+            "r": 0.93333334,
+            "g": 0.93333334,
+            "b": 0.93333334,
+            "a": 1.0
+          },
+          "stroke": null,
+          "opacity": 1.0,
+          "layer": "Overlay",
+          "label": null
+        },
+        "visible": true
+      },
+      "version": 1
+    }
+  ],
+  "camera": {
+    "mode": {
+      "Orthographic": {
+        "center": [
+          0.0,
+          0.0
+        ],
+        "zoom": 10.0,
+        "rotation": 0.0
+      }
+    },
+    "controls_enabled": true
+  },
+  "background": {
+    "r": 0.16862746,
+    "g": 0.18431373,
+    "b": 0.20392157,
+    "a": 1.0
+  },
+  "theme": {
+    "background": {
+      "r": 0.16862746,
+      "g": 0.18431373,
+      "b": 0.20392157,
+      "a": 1.0
+    },
+    "trap_color": {
+      "r": 0.45,
+      "g": 0.7,
+      "b": 1.0,
+      "a": 0.95
+    },
+    "trap_radius": 0.3,
+    "trap_opacity": 1.0,
+    "trap_glow": 0.0,
+    "trap_glow_radius": 1.08,
+    "trap_stroke_width": 0.12,
+    "tweezer_color": {
+      "r": 1.0,
+      "g": 0.4,
+      "b": 0.3,
+      "a": 0.72
+    },
+    "tweezer_radius": 0.25,
+    "tweezer_opacity": 1.0,
+    "tweezer_glow": 0.0,
+    "tweezer_glow_radius": 1.08,
+    "tweezer_stroke_width": 0.0,
+    "atom_color": {
+      "r": 0.3,
+      "g": 0.98,
+      "b": 0.45,
+      "a": 1.0
+    },
+    "atom_radius": 0.15,
+    "atom_glow": 0.0,
+    "atom_glow_radius": 1.08,
+    "grid_color": {
+      "r": 0.32,
+      "g": 0.32,
+      "b": 0.38,
+      "a": 0.22
+    },
+    "grid_width": 0.02,
+    "player_colors": [
+      {
+        "r": 0.25,
+        "g": 0.95,
+        "b": 0.4,
+        "a": 1.0
+      },
+      {
+        "r": 1.0,
+        "g": 0.85,
+        "b": 0.2,
+        "a": 1.0
+      }
+    ],
+    "player_radius": 0.24,
+    "player_glow": 0.0,
+    "player_glow_radius": 1.08,
+    "zone_colors": [
+      {
+        "r": 0.2,
+        "g": 0.5,
+        "b": 1.0,
+        "a": 0.08
+      },
+      {
+        "r": 1.0,
+        "g": 0.3,
+        "b": 0.3,
+        "a": 0.08
+      }
+    ],
+    "zone_border": {
+      "r": 0.5,
+      "g": 0.5,
+      "b": 0.5,
+      "a": 0.3
+    },
+    "zone_cycle": [
+      {
+        "r": 0.3,
+        "g": 0.55,
+        "b": 1.0,
+        "a": 1.0
+      },
+      {
+        "r": 1.0,
+        "g": 0.35,
+        "b": 0.35,
+        "a": 1.0
+      },
+      {
+        "r": 0.3,
+        "g": 0.9,
+        "b": 0.45,
+        "a": 1.0
+      },
+      {
+        "r": 1.0,
+        "g": 0.75,
+        "b": 0.2,
+        "a": 1.0
+      },
+      {
+        "r": 0.75,
+        "g": 0.45,
+        "b": 1.0,
+        "a": 1.0
+      },
+      {
+        "r": 0.25,
+        "g": 0.85,
+        "b": 0.9,
+        "a": 1.0
+      }
+    ],
+    "ccd": false,
+    "ccd_background_override": null,
+    "ccd_invert_colors": false,
+    "ccd_emccd": false,
+    "gate_animation": "None",
+    "gate_animation_amplitude": 0.25,
+    "herald_success_color": {
+      "r": 0.3,
+      "g": 0.9,
+      "b": 0.45,
+      "a": 1.0
+    },
+    "herald_failure_color": {
+      "r": 1.0,
+      "g": 0.35,
+      "b": 0.35,
+      "a": 1.0
+    }
+  },
+  "zone_cycle_index": 0,
+  "time_unit_label": null,
+  "time_unit_us": null,
+  "time_scale": 1.0,
+  "length_unit_um": null,
+  "zones": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "axes": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "scale_bars": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "grids": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "aods": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "gates": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "groups": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "waypoints": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "hud": {
+    "clock": null,
+    "progress": null,
+    "minimap": null,
+    "gantt": null
+  },
+  "roles": [
+    {
+      "value": null,
+      "version": 0
+    }
+  ],
+  "gantt": {
+    "lanes": []
+  },
+  "path_preview": {
+    "atoms": false,
+    "tweezers": false,
+    "aods": false,
+    "stroke": null
+  }
+}

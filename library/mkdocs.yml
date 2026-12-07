@@ -1,0 +1,83 @@
+site_name: atomdance — Python
+site_url: https://qperfect.io/atomdance/python
+repo_url: https://gitlab.com/qperfect/atomdance
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  palette:
+    scheme: slate
+    primary: deep purple
+    accent: orange
+  features:
+    - content.code.copy
+    - navigation.sections
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            show_source: false
+            show_root_heading: true
+            members_order: source
+            inherited_members: true
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Lessons:
+      - lessons/index.md
+      - Scenes:
+          - lessons/01-first-scene.md
+          - lessons/02-styling.md
+          - lessons/03-layout-and-camera.md
+      - Animation:
+          - lessons/04-first-move.md
+          - lessons/05-timing.md
+          - lessons/06-many-tweezers.md
+          - lessons/07-colour-and-visibility.md
+          - lessons/08-saving-and-exporting.md
+      - Hardware:
+          - lessons/09-aods.md
+          - lessons/10-zones.md
+          - lessons/11-gates.md
+          - lessons/12-groups.md
+          - lessons/13-loading-and-loss.md
+      - Schedules:
+          - lessons/14-motion-profiles.md
+          - lessons/15-paths.md
+          - lessons/16-timeline.md
+          - lessons/17-trajectories-and-events.md
+      - Presentation:
+          - lessons/18-video.md
+          - lessons/19-gantt-and-hud.md
+          - lessons/20-ccd-camera.md
+          - lessons/21-shape-styling.md
+      - Capstones:
+          - lessons/22-beagle.md
+          - lessons/23-ghz.md
+  - Elements & operations: elements.md
+  - Scene objects & annotations: objects.md
+  - Tweezers & sequences: tweezers.md
+  - Trajectories: trajectories.md
+  - Camera simulation: camera.md
+  - Picking & inspection: inspection.md
+  - Saving and replaying: persistence.md
+  - API reference: api.md
+
+extra_javascript:
+  # Live players for the lessons; docs/scripts/export_lessons.py puts it there.
+  - assets/atomdance/embed.js
+
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: [examples]
+      check_paths: true
+  - admonition
+  - toc:
+      permalink: true
