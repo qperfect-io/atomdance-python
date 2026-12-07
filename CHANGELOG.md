@@ -3,11 +3,19 @@
 Versions cover both packages in this repo: `atomdance` (`library/`) and
 `atomdance-player` (`player/`), released together.
 
+## v1.0.2 - 2026-12-07
+
+### Fixed
+- The release builds against the pinned atomdance-rs v1.0.0, so the wheels
+  build and publish. First release on PyPI.
+
 ## v1.0.1 - 2026-12-07
+
+Not published: the release build failed.
 
 ### Fixed
 - The wheels store the native library at the wheel root, so the Linux wheels
-  meet the manylinux standard and install from PyPI. First release on PyPI.
+  meet the manylinux standard.
 
 ## v1.0.0 - 2026-12-07
 

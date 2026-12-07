@@ -2,9 +2,10 @@
 # Publishing: PyPI trusts this workflow and its environments, so no token is
 # stored anywhere.
 #
-# A `vX.Y.Z` tag builds against atomdance-rs at the same tag and publishes.
-# Running it by hand (workflow_dispatch) only builds, against `rs_ref`, so a
-# release can be checked before it is tagged.
+# A `vX.Y.Z` tag builds against the atomdance-rs release pinned in `RS_REF`
+# below and publishes. The two version independently, so bump the pin when the
+# wrapper needs a newer core. Running it by hand (workflow_dispatch) only
+# builds, against `rs_ref`, so a release can be checked before it is tagged.
 #
 # Every wheel bundles the native library. It is loaded with ctypes, not built
 # against CPython, so one `py3-none-<platform>` wheel serves every Python 3.
@@ -18,10 +19,10 @@ on:
     inputs:
       rs_ref:
         description: atomdance-rs ref to build against
-        default: main
+        default: v1.0.0
 
 env:
-  RS_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.rs_ref }}
+  RS_REF: ${{ inputs.rs_ref || 'v1.0.0' }}
 
 jobs:
   linux:
