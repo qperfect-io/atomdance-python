@@ -45,7 +45,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 ffmpeg
-          icd=$(ls /usr/share/vulkan/icd.d/lvp_icd.*.json | head -1)
+          # Named lvp_icd.<arch>.json on older releases, lvp_icd.json on newer.
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)
+          [ -n "$icd" ] || { echo "no lavapipe ICD in:"; ls /usr/share/vulkan/icd.d; exit 1; }
           { echo "VK_ICD_FILENAMES=$icd"; echo "VK_DRIVER_FILES=$icd"; echo "WGPU_BACKEND=vulkan"; } >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with: { node-version: 26 }
