@@ -1,6 +1,6 @@
 site_name: atomdance — Python
-site_url: https://qperfect.io/atomdance/python
-repo_url: https://gitlab.com/qperfect/atomdance
+site_url: https://docs.qperfect.io/atomdance-python/
+repo_url: https://github.com/qperfect-io/atomdance-python
 
 theme:
   name: material

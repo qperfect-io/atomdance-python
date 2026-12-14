@@ -87,7 +87,7 @@ build-ffi:
   rules:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
 # ── Tests ────────────────────────────────────────────────────────────
 
@@ -99,7 +99,7 @@ test:
       artifacts: true
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14"]
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14", "3.15"]
   variables:
     # Force wgpu onto Mesa's software Vulkan (lavapipe) so offscreen
     # render-to-buffer tests get an adapter on GPU-less runners — otherwise
@@ -114,7 +114,7 @@ test:
   rules:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
 # ── Wheel ────────────────────────────────────────────────────────────
 
@@ -124,7 +124,7 @@ test:
 # below reuses this exact artifact.
 build-wheel:
   stage: test
-  image: python:3.12-bookworm
+  image: python:3.15-bookworm
   needs:
     - job: build-ffi
       artifacts: true
@@ -152,7 +152,7 @@ build-wheel:
   rules:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
 # ── Publish to GitLab PyPI registry ─────────────────────────────────
 
@@ -174,7 +174,7 @@ build-wheel:
 
 publish:
   stage: publish
-  image: python:3.12-bookworm
+  image: python:3.15-bookworm
   variables:
     PKG: atomdance
     DIST: library/dist/*.whl
@@ -196,14 +196,14 @@ publish:
         library/dist/*.whl
     - *upload-index
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
 # ── Documentation ───────────────────────────────────────────────────
 
 # Build docs (verify, don't deploy) on main, devel, and MRs
 docs:build:
   stage: pages
-  image: python:3.12
+  image: python:3.15
   needs: &docs-needs
     - job: build-ffi
       artifacts: true
@@ -233,9 +233,9 @@ docs:build:
 # Deploy pages only on tagged releases
 pages:
   stage: pages
-  image: python:3.12
+  image: python:3.15
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
   needs: *docs-needs
   variables:
     <<: *docs-variables
@@ -260,7 +260,7 @@ player-test:
       artifacts: true
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14"]
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14", "3.15"]
   variables:
     WGPU_BACKEND: vulkan
   before_script:
@@ -287,11 +287,11 @@ player-test:
   rules:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
 player-build-wheel:
   stage: test
-  image: python:3.12-bookworm
+  image: python:3.15-bookworm
   before_script:
     - pip install build
   script:
@@ -314,11 +314,11 @@ player-build-wheel:
   rules:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "devel"
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "devel"
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
 player-publish:
   stage: publish
-  image: python:3.12-bookworm
+  image: python:3.15-bookworm
   variables:
     PKG: atomdance-player
     DIST: player/dist/*.whl
@@ -339,4 +339,4 @@ player-publish:
         player/dist/*.whl
     - *upload-index
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/

@@ -3,7 +3,7 @@
 
 [project]
 name = "atomdance-player"
-version = "1.0.2"
+version = "1.0.3"
 description = "Standalone player CLI for atomdance .adm scene files"
 requires-python = ">=3.9"
 license = "Apache-2.0"
@@ -18,7 +18,7 @@ classifiers = [
 ]
 dependencies = [
     # Version-locked to the bindings: bump both together on release.
-    "atomdance==1.0.2",
+    "atomdance==1.0.3",
 ]
 
 [project.urls]

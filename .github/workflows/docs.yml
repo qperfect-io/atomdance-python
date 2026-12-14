@@ -1,0 +1,81 @@
+# Builds the MkDocs site and publishes it with GitHub Pages at
+# https://docs.qperfect.io/atomdance-python/ (the org's custom domain).
+#
+# A `vX.Y.Z` tag builds and deploys. Running it by hand (workflow_dispatch)
+# only builds, against `rs_ref`, so the site can be checked before a release
+# is tagged.
+#
+# The lessons run against the native library built from the atomdance-rs
+# release pinned in `RS_REF`; keep it on the same pin as release.yml. The live
+# players embedded in the lessons come from the `@qperfect/atomdance` npm
+# package.
+
+name: docs
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      rs_ref:
+        description: atomdance-rs ref to build against
+        default: v1.1.0
+
+env:
+  RS_REF: ${{ inputs.rs_ref || 'v1.1.0' }}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the native library
+        run: |
+          cargo build --release --manifest-path atomdance-rs/Cargo.toml -p atomdance-ffi
+          echo "ATOMDANCE_LIB=$PWD/atomdance-rs/target/release/libatomdance_ffi.so" >> "$GITHUB_ENV"
+      # Lessons that export PNGs render on the CPU through lavapipe.
+      - name: Set up software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 ffmpeg
+          icd=$(ls /usr/share/vulkan/icd.d/lvp_icd.*.json | head -1)
+          { echo "VK_ICD_FILENAMES=$icd"; echo "VK_DRIVER_FILES=$icd"; echo "WGPU_BACKEND=vulkan"; } >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Fetch the web player
+        run: |
+          npm pack @qperfect/atomdance@1
+          tar xzf qperfect-atomdance-*.tgz
+          test -f package/pkg/embed.js
+          echo "ATOMDANCE_WEB_PKG=$PWD/package/pkg" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.15" }
+      - name: Build the site
+        working-directory: library
+        run: |
+          pip install -e ".[docs]"
+          python docs/scripts/export_lessons.py
+          mkdocs build --strict -d ../site
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

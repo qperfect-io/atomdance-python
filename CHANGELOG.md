@@ -3,6 +3,13 @@
 Versions cover both packages in this repo: `atomdance` (`library/`) and
 `atomdance-player` (`player/`), released together.
 
+## v1.0.3 - 2026-12-14
+
+### Fixed
+- Built against atomdance-rs v1.1.0: atom and trap labels fade with their
+  entity, and seeking to a time that rounds down when stored as `f32` reaches
+  the segment that starts there.
+
 ## v1.0.2 - 2026-12-07
 
 ### Fixed

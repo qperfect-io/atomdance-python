@@ -11,8 +11,8 @@ authors:
 license: Apache-2.0
 repository-code: "https://github.com/qperfect-io/atomdance-python"
 url: "https://github.com/qperfect-io/atomdance"
-version: 1.0.2
-date-released: 2026-12-07
+version: 1.0.3
+date-released: 2026-12-14
 keywords:
   - quantum computing
   - neutral atoms

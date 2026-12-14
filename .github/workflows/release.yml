@@ -19,10 +19,10 @@ on:
     inputs:
       rs_ref:
         description: atomdance-rs ref to build against
-        default: v1.0.0
+        default: v1.1.0
 
 env:
-  RS_REF: ${{ inputs.rs_ref || 'v1.0.0' }}
+  RS_REF: ${{ inputs.rs_ref || 'v1.1.0' }}
 
 jobs:
   linux:
@@ -38,8 +38,8 @@ jobs:
     env:
       PY: /opt/python/cp312-cp312/bin/python
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
       - name: Build the native library
         run: |
@@ -56,7 +56,7 @@ jobs:
         run: |
           $PY -m pip install dist/*.whl
           cd / && $PY -c "import atomdance; atomdance.Scene()"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "wheel-linux-${{ matrix.arch }}", path: dist/*.whl }
 
   macos:
@@ -70,13 +70,13 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.target == 'x86_64-apple-darwin' && '10.12' || '11.0' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "${{ matrix.target }}" }
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.15" }
       - name: Build the native library
         run: |
           cargo build --release --target ${{ matrix.target }} --manifest-path atomdance-rs/Cargo.toml -p atomdance-ffi
@@ -91,18 +91,18 @@ jobs:
         run: |
           python -m pip install dist/*.whl
           cd / && python -c "import atomdance; atomdance.Scene()"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "wheel-${{ matrix.plat }}", path: dist/*.whl }
 
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with: { repository: qperfect-io/atomdance-rs, ref: "${{ env.RS_REF }}", path: atomdance-rs }
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.15" }
       - name: Build the native library
         shell: bash
         run: |
@@ -118,19 +118,19 @@ jobs:
         run: |
           python -m pip install dist/*.whl
           cd / && python -c "import atomdance; atomdance.Scene()"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: wheel-windows, path: dist/*.whl }
 
   player:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.15" }
       - run: |
           python -m pip install -q build
           python -m build --outdir dist player
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: player, path: dist/* }
 
   # Each package has its own environment: PyPI ties a pending trusted
@@ -143,7 +143,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { pattern: "wheel-*", path: dist, merge-multiple: true }
       - name: Check the tag matches the package version
         run: |
@@ -161,6 +161,6 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: player, path: dist }
       - uses: pypa/gh-action-pypi-publish@release/v1
